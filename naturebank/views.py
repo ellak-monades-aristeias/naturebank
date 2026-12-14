@@ -275,6 +275,7 @@ def kml(request, layer):
         areatrigger = AREA_TRIGGER_PARAM * meansize * meansize
     else:
         areatrigger = 0
+        simplify = False  # The tolerance is relative to the bbox size
 
     queryres = models.Biotope.objects.filter(category=layers[layer])
     order_lst = [
@@ -295,7 +296,10 @@ def kml(request, layer):
     acount = 0
     for arow in queryres:
         acount += 1
-        if arow.gis_area < areatrigger:
+        if not arow.gis_mpoly:
+            continue
+        is_small = arow.gis_area is not None and arow.gis_area < areatrigger
+        if is_small:
             if (
                 arow.gis_mpoly
                 and arow.gis_mpoly[0]

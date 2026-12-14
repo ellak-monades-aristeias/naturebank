@@ -1,5 +1,6 @@
 from urllib.parse import quote_plus
 
+from django.contrib.gis.geos import MultiPolygon, Polygon
 from django.test import Client, TestCase
 
 from naturebank.models import (
@@ -199,3 +200,27 @@ class BiotopeListFilterViewTestCase(DataTestCase):
     def test_biotope_list_filter(self):
         response = self.client.get("/biotope_list_filter/social_value/")
         self.assertEqual(response.status_code, 200)
+
+
+class KmlViewTestCase(DataTestCase):
+    def setUp(self):
+        self.create_test_data()
+
+    def test_biotope_without_geometry(self):
+        response = self.client.get("/natura/kml/?SITE_CODE=GR01&SIMPLIFY=False")
+        self.assertContains(response, "GR01", status_code=200)
+
+    def test_biotope_without_area(self):
+        Biotope.objects.filter(site_code="GR01").update(
+            gis_mpoly=MultiPolygon(Polygon(((0, 0), (0, 1), (1, 1), (0, 0))))
+        )
+        response = self.client.get("/natura/kml/?SITE_CODE=GR01&SIMPLIFY=False")
+        self.assertContains(response, "<Polygon>", status_code=200)
+
+    def test_simplify_without_bbox(self):
+        Biotope.objects.filter(site_code="GR01").update(
+            gis_mpoly=MultiPolygon(Polygon(((0, 0), (0, 1), (1, 1), (0, 0)))),
+            gis_area=1,
+        )
+        response = self.client.get("/natura/kml/?SITE_CODE=GR01")
+        self.assertContains(response, "<Polygon>", status_code=200)
